@@ -1,123 +1,126 @@
 # Multi-Agent Invoice Reconciliation System
 
-A production-grade multi-agent system that autonomously processes supplier invoices, matches them against purchase orders, detects discrepancies, and recommends resolution actions — all orchestrated via an agentic workflow.
+A LangGraph pipeline that reads a supplier invoice (PDF or scan), finds the matching purchase order, compares the two, and recommends what to do: **auto-approve**, **manual review** or **escalate**. It is rule-based: no AI model or API key is needed.
 
----
-
-## Architecture
+## How it works
 
 ```
 Invoice PDF
-     |
-     v
-Document Intelligence Agent   ← PDF extraction + OCR fallback (Tesseract)
-     |
-     v
-Matching Agent                ← Matches invoice to PO database
-     |
-     v
-Discrepancy Detection Agent   ← Detects price/quantity/item mismatches
-     |
-     v
-Resolution Agent              ← Recommends: auto-approve / review / escalate
+     │
+     ▼
+Document agent ── reads the text layer, or OCR (Tesseract) for scans
+     │                └─ nothing readable? ─────────────────┐
+     ▼                                                       │
+Matching agent ── finds the purchase order                   │
+     │                └─ no PO found? ──────────────────────┤
+     ▼                                                       │
+Discrepancy agent ── compares invoice and PO                 │
+     │                                                       │
+     ▼                                                       ▼
+Resolution agent ◄───────────────────────────────────────────┘
+     │
+     ▼
+auto_approve / manual_review / escalate  (+ reasons + audit trail)
 ```
 
----
+| Agent | What it does |
+|-------|--------------|
+| Document | Reads the invoice with `pdfplumber`. If there is no text layer (a scan), it renders the page and reads it with Tesseract OCR. Confidence is 0.95 for a text PDF, or Tesseract's own score for a scan. |
+| Matching | Uses the PO number printed on the invoice. If it is missing or unknown, it guesses from the supplier name and item codes (a guess never scores above 0.85). |
+| Discrepancy | Flags wrong prices, quantities and units, items not on the PO, and wrong line totals, subtotals and totals. Each problem has a severity. |
+| Resolution | Turns the findings into a decision and lists the reasons. |
 
-## Agents
+The graph is not a straight line: an unreadable invoice and an unknown PO skip ahead to the decision.
 
-| Agent | Responsibility |
-|-------|---------------|
-| **Document Intelligence** | Extracts text from PDFs via pdfplumber; falls back to Tesseract OCR for scanned/rotated invoices |
-| **Matching** | Matches invoices to PO database with fallback logic for missing PO references |
-| **Discrepancy Detection** | Flags item, quantity, and price mismatches including hidden price increases |
-| **Resolution** | Recommends auto-approve, manual review, or escalation based on confidence scores |
+## Decision rules
 
----
+| Decision | When |
+|----------|------|
+| `escalate` | No matching PO, a price more than 5% above the PO, an item that is not on the PO, or more quantity than ordered |
+| `manual_review` | Smaller differences, a PO found only by guessing, confidence below 0.80, or an invoice that could not be read |
+| `auto_approve` | Everything matches and confidence is high |
 
-## Features
+Every result includes `reasons` and an `audit_trail` showing what each agent decided and how confident it was.
 
-- Non-linear agent orchestration via LangGraph
-- Confidence-aware decision making at every stage
-- Handles both clean and scanned invoices
-- Explainable outputs — every agent appends its decision and confidence to shared state
-- 5 sample invoice PDFs included for testing (baseline, scanned, different format, price trap, missing PO)
+## Sample results
 
----
-
-## Project Structure
-
-```
-├── agents/
-│   ├── document_agent.py       # PDF extraction + OCR
-│   ├── matching_agent.py       # PO matching
-│   ├── discrepancy_agent.py    # Mismatch detection
-│   └── resolution_agent.py     # Final recommendation
-├── data/
-│   ├── invoices/               # Sample invoice PDFs
-│   └── purchase_orders.json    # PO database
-├── utils/
-│   ├── ocr.py                  # Tesseract OCR wrapper
-│   ├── pdf_utils.py            # PDF helpers
-│   ├── basic_field_parser.py   # Field extraction
-│   ├── line_item_parser.py     # Line item parsing
-│   └── text_parser.py          # Text processing
-├── workflows/
-│   └── workflow.py             # LangGraph orchestration
-├── main.py                     # Entry point
-└── requirements.txt
-```
-
----
+| Invoice | Test case | Decision |
+|---------|-----------|----------|
+| `Invoice_1_Baseline.pdf` | Clean, standard format | auto_approve |
+| `Invoice_2_Scanned.pdf` | Scanned, needs OCR | auto_approve |
+| `Invoice_3_Different_Format.pdf` | Different layout and supplier name style | auto_approve |
+| `Invoice_4_Price_Trap.pdf` | One price is £88 against £80 on the PO (+10%) | escalate |
+| `Invoice_5_Missing_PO.pdf` | No PO reference | manual_review (PO found by supplier and items) |
 
 ## Setup
 
-### 1. Install dependencies
-```bash
-pip install -r requirements.txt
-```
+You need Python 3.10 or newer and the Tesseract OCR program (needed for scanned invoices).
 
-### 2. Install Tesseract OCR (for scanned invoices)
 ```bash
 # macOS
 brew install tesseract
-
-# Ubuntu
+# Ubuntu / Debian
 sudo apt-get install tesseract-ocr
+
+git clone https://github.com/ishaanchowdhury1/invoice-agent-system.git
+cd invoice-agent-system
+pip install -r requirements.txt
 ```
 
-### 3. Run
+## Run it
+
 ```bash
-python main.py
+python main.py                                          # all sample invoices, as a table
+python main.py data/invoices/Invoice_4_Price_Trap.pdf   # one invoice, in detail
 ```
 
-The system will process `data/invoices/Invoice_1_Baseline.pdf` by default. Change the `invoice_path` in `main.py` to test other invoices.
+## Run the tests
 
----
+```bash
+pytest
+```
 
-## Sample Invoices
+## Project structure
 
-| File | Test Case |
-|------|-----------|
-| `Invoice_1_Baseline.pdf` | Clean, standard format |
-| `Invoice_2_Scanned.pdf` | Scanned — tests OCR fallback |
-| `Invoice_3_Different_Format.pdf` | Non-standard layout |
-| `Invoice_4_Price_Trap.pdf` | Hidden price increase |
-| `Invoice_5_Missing_PO.pdf` | Missing PO reference |
+```
+├── agents/
+│   ├── document_agent.py       # PDF text or OCR
+│   ├── matching_agent.py       # finds the purchase order
+│   ├── discrepancy_agent.py    # compares invoice and PO
+│   └── resolution_agent.py     # final recommendation
+├── data/
+│   ├── invoices/               # 5 sample invoice PDFs
+│   └── purchase_orders.json    # purchase order database
+├── utils/
+│   ├── ocr.py                  # Tesseract OCR
+│   ├── pdf_utils.py            # text extraction and page rendering
+│   ├── basic_field_parser.py   # invoice number, date, PO, totals
+│   └── line_item_parser.py     # item rows
+├── workflows/
+│   └── workflow.py             # LangGraph graph with conditional routing
+├── tests/
+│   └── test_pipeline.py        # tests for the sample invoices
+├── main.py
+└── requirements.txt
+```
 
----
+## Limitations
 
-## Tech Stack
+- The parsers use patterns tuned to the invoice layouts in `data/invoices`. A very different layout (other currency, other unit names, other column format) needs new patterns.
+- Only PDF files are supported.
+- The purchase orders come from one JSON file, not a real ERP or database.
+- There is no AI model. A language model could help with unusual layouts, but it is not used here.
+
+## Tech stack
 
 | Library | Purpose |
 |---------|---------|
-| `langgraph` | Agent orchestration |
-| `pdfplumber` | PDF text extraction |
-| `pytesseract` | OCR for scanned invoices |
-| `python-dotenv` | Environment config |
-
----
+| langgraph | Agent graph with conditional routing |
+| pdfplumber | PDF text extraction |
+| pypdfium2 | Rendering PDF pages to images |
+| pytesseract | OCR for scanned invoices |
+| pytest | Tests |
 
 ## Author
 
-Ishaan Chowdhury · [@Ishaan20072612](https://github.com/Ishaan20072612)
+Ishaan Chowdhury · [@ishaanchowdhury1](https://github.com/ishaanchowdhury1)
