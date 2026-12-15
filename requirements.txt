@@ -1,0 +1,6 @@
+langgraph>=0.4
+pdfplumber>=0.11
+pytesseract>=0.3.10
+pypdfium2>=4.30
+Pillow>=10.0
+pytest>=8.0
