@@ -73,6 +73,18 @@ cd invoice-agent-system
 pip install -r requirements.txt
 ```
 
+## Try it
+
+Run the interactive Streamlit demo locally (no AI model or API key required):
+
+```bash
+streamlit run app.py
+```
+
+Choose any of the 9 sample invoices or upload your own PDF to inspect the decision badge, reasons, discrepancies table, matched PO, extraction confidence, audit trail, and raw extracted text.
+
+**Live demo:** URL will be added after deployment.
+
 ## Run it
 
 ```bash
@@ -108,14 +120,21 @@ pytest
 ├── workflows/
 │   └── workflow.py             # LangGraph graph with conditional routing
 ├── tests/
-│   └── test_pipeline.py        # tests for the sample invoices
+│   ├── test_agents.py          # unit tests for matching, discrepancy, resolution
+│   ├── test_app.py             # Streamlit AppTest checks
+│   ├── test_parsers.py         # unit tests for field and line-item parsers
+│   ├── test_pipeline.py        # end-to-end tests for all 9 sample invoices
+│   └── test_robustness.py      # bad-input and missing-Tesseract tests
+├── app.py                      # Streamlit demo app
 ├── main.py
-└── requirements.txt
+├── packages.txt                # system package (tesseract-ocr) for Streamlit Cloud
+├── requirements.txt
+└── requirements-dev.txt
 ```
 
 ## Limitations
 
-- The parsers use patterns tuned to the invoice layouts in `data/invoices`. A very different layout (other currency, other unit names, other column format) needs new patterns.
+- The parsers are tuned to the invoice layouts in `data/invoices`. The 9 sample results show the rules work on those layouts, not general accuracy on real-world invoices. A different layout (other currency, other unit names, other column format) needs new patterns.
 - Only PDF files are supported.
 - The purchase orders come from one JSON file, not a real ERP or database.
 - There is no AI model. A language model could help with unusual layouts, but it is not used here.
@@ -128,6 +147,7 @@ pytest
 | pdfplumber | PDF text extraction |
 | pypdfium2 | Rendering PDF pages to images |
 | pytesseract | OCR for scanned invoices |
+| streamlit | Interactive demo UI |
 | pytest | Tests |
 
 ## Author
