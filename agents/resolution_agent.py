@@ -24,7 +24,9 @@ def resolution_agent(state: dict) -> dict:
         if LEVELS[level] > LEVELS[decision]:
             decision = level
 
-    if not document.get("line_items"):
+    if document.get("error"):
+        raise_to("manual_review", document["error"])
+    elif not document.get("line_items"):
         raise_to("manual_review", "No line items could be read from the invoice")
     elif not matching or not matching["matched_po"]:
         raise_to("escalate", "No matching purchase order was found")

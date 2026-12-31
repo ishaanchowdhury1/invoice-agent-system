@@ -16,4 +16,7 @@ def extract_text_from_pdf(path: str) -> str:
 def render_pdf_pages(path: str, scale: int = 3):
     """Turn every PDF page into a grayscale image, so OCR can read it."""
     pdf = pdfium.PdfDocument(path)
-    return [pdf[i].render(scale=scale).to_pil().convert("L") for i in range(len(pdf))]
+    try:
+        return [pdf[i].render(scale=scale).to_pil().convert("L") for i in range(len(pdf))]
+    finally:
+        pdf.close()
