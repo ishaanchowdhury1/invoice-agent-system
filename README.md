@@ -53,6 +53,10 @@ Every result includes `reasons` and an `audit_trail` showing what each agent dec
 | `Invoice_3_Different_Format.pdf` | Different layout and supplier name style | auto_approve |
 | `Invoice_4_Price_Trap.pdf` | One price is £88 against £80 on the PO (+10%) | escalate |
 | `Invoice_5_Missing_PO.pdf` | No PO reference | manual_review (PO found by supplier and items) |
+| `Invoice_6_Quantity_Over.pdf` | CS-801 billed at 250 kg against 200 kg on the PO | escalate |
+| `Invoice_7_Arithmetic_Error.pdf` | Wrong line total on NC-450 and wrong grand total | manual_review |
+| `Invoice_8_Unit_Mismatch.pdf` | BPS-121 billed in `g` against `kg` on the PO | manual_review |
+| `Invoice_9_Unordered_Item.pdf` | Extra item CE-999 not on the PO | escalate |
 
 ## Setup
 
@@ -74,6 +78,7 @@ pip install -r requirements.txt
 ```bash
 python main.py                                          # all sample invoices, as a table
 python main.py data/invoices/Invoice_4_Price_Trap.pdf   # one invoice, in detail
+python main.py data/invoices/Invoice_4_Price_Trap.pdf --json  # one invoice, full result as JSON
 ```
 
 ## Run the tests
@@ -91,8 +96,10 @@ pytest
 │   ├── discrepancy_agent.py    # compares invoice and PO
 │   └── resolution_agent.py     # final recommendation
 ├── data/
-│   ├── invoices/               # 5 sample invoice PDFs
+│   ├── invoices/               # 9 sample invoice PDFs
 │   └── purchase_orders.json    # purchase order database
+├── scripts/
+│   └── make_sample_invoices.py # generates invoices 6–9
 ├── utils/
 │   ├── ocr.py                  # Tesseract OCR
 │   ├── pdf_utils.py            # text extraction and page rendering
