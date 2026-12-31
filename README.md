@@ -1,5 +1,7 @@
 # Multi-Agent Invoice Reconciliation System
 
+[![Tests](https://github.com/ishaanchowdhury1/invoice-agent-system/actions/workflows/tests.yml/badge.svg)](https://github.com/ishaanchowdhury1/invoice-agent-system/actions/workflows/tests.yml)
+
 A LangGraph pipeline that reads a supplier invoice (PDF or scan), finds the matching purchase order, compares the two, and recommends what to do: **auto-approve**, **manual review** or **escalate**. It is rule-based: no AI model or API key is needed.
 
 ## How it works
