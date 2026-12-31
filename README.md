@@ -83,7 +83,7 @@ streamlit run app.py
 
 Choose any of the 9 sample invoices or upload your own PDF to inspect the decision badge, reasons, discrepancies table, matched PO, extraction confidence, audit trail, and raw extracted text.
 
-**Live demo:** URL will be added after deployment.
+**Live demo:** [https://invoice-reconciliation-agent.streamlit.app/](https://invoice-reconciliation-agent.streamlit.app/)
 
 ## Run it
 
